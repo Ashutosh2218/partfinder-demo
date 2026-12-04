@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PartFinder</title>
+<meta name="description" content="Find any Honda Activa 125 part by name, local name or part number, with its shelf location.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15171C">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PartFinder">
+<style>body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}*,*::before,*::after{box-sizing:border-box}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one phone-width column; dark header with the search box, results below. */
+:root{
+  --bg:#F5F4EF; --surface:#FFFFFF; --fg:#15171C; --muted:#5B606B; --line:#E2E0D8;
+  --chip:#ECEBE6; --chip-fg:#4A4E57; --soft:#F0EFEA;
+  --head:#15171C; --head-fg:#FFFFFF; --head-muted:#C9CCD3; --head-btn:#2A2D35;
+  --accent:#1D4ED8; --accent-soft:#EEF2FD; --accent-line:#C7D3F5; --on-accent:#FFFFFF;
+  --loc:#0B6B3A; --loc-fg:#FFFFFF; --loc-muted:#CDEBD9; --err:#B42318;
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1115; --surface:#1A1D23; --fg:#ECEDEF; --muted:#A3A8B3; --line:#2C3038;
+  --chip:#2A2D35; --chip-fg:#C9CCD3; --soft:#23262D;
+  --head:#08090B; --head-fg:#FFFFFF; --head-muted:#A3A8B3; --head-btn:#1F2228;
+  --accent:#7EA2FF; --accent-soft:#1C2540; --accent-line:#33457A; --on-accent:#0B1020;
+  --loc:#178A50; --loc-fg:#FFFFFF; --loc-muted:#D3F0DF; --err:#FF8A80; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1115; --surface:#1A1D23; --fg:#ECEDEF; --muted:#A3A8B3; --line:#2C3038;
+  --chip:#2A2D35; --chip-fg:#C9CCD3; --soft:#23262D;
+  --head:#08090B; --head-fg:#FFFFFF; --head-muted:#A3A8B3; --head-btn:#1F2228;
+  --accent:#7EA2FF; --accent-soft:#1C2540; --accent-line:#33457A; --on-accent:#0B1020;
+  --loc:#178A50; --loc-fg:#FFFFFF; --loc-muted:#D3F0DF; --err:#FF8A80; color-scheme:dark}
+
+html,body{height:100%}
+body{background:var(--bg); color:var(--fg); font-family:var(--sans); font-size:16px; -webkit-font-smoothing:antialiased}
+body::before{content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); z-index:10; background:var(--head)}
+button,input,select{font:inherit; color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+.sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+.app{max-width:520px; margin:0 auto; min-height:100%; display:flex; flex-direction:column}
+.mono{font-family:var(--mono)}
+
+/* header */
+.head{position:sticky; top:env(safe-area-inset-top,0px); z-index:5; background:var(--head); color:var(--head-fg);
+  padding-block:12px 14px; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex; flex-direction:column; gap:12px}
+.brand{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.brand b{font-weight:800; font-size:20px; letter-spacing:-.02em}
+.brand span{font-size:13px; color:var(--head-muted); margin-left:8px}
+.hbtn{width:44px; height:44px; border:0; border-radius:10px; background:var(--head-btn); color:var(--head-fg); display:flex; align-items:center; justify-content:center; flex-shrink:0}
+.searchbox{display:flex; align-items:center; gap:10px; background:var(--surface); border-radius:14px; padding:0 6px 0 14px; height:56px}
+.searchbox svg{flex-shrink:0; color:var(--muted)}
+.searchbox input{flex:1; min-width:0; border:0; outline:none; background:transparent; font-weight:600; font-size:19px; color:var(--fg)}
+.searchbox input::placeholder{color:var(--muted); font-weight:500}
+.clear{width:44px; height:44px; border:0; border-radius:10px; background:var(--soft); color:var(--fg); display:flex; align-items:center; justify-content:center}
+.titlebar{display:flex; align-items:center; gap:10px; min-height:44px}
+.titlebar h1{margin:0; font-size:17px; font-weight:700; color:var(--head-muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+/* body */
+.pad{padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px))}
+.filters{padding-block:12px 4px; display:flex; flex-direction:column; gap:10px}
+.model{align-self:flex-start; height:44px; padding:0 12px; border:1.5px solid var(--line); border-radius:10px; background:var(--surface); font-weight:600; font-size:15px}
+.chips{display:flex; gap:8px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none}
+.chip{height:40px; padding:0 14px; border:1.5px solid var(--line); border-radius:999px; background:var(--surface); font-weight:600; font-size:14px; white-space:nowrap; flex-shrink:0}
+.chip[aria-pressed="true"]{background:var(--fg); color:var(--bg); border-color:var(--fg)}
+.count{margin:2px 0 0; font-size:14px; color:var(--muted)}
+.list{padding-block:6px 20px; display:flex; flex-direction:column; gap:10px}
+.card{display:flex; flex-direction:column; gap:10px; padding:14px; background:var(--surface); border:1px solid var(--line); border-radius:14px; text-align:left; width:100%}
+.card-top{display:flex; justify-content:space-between; gap:10px; align-items:flex-start}
+.card-name{display:flex; flex-direction:column; gap:4px; min-width:0}
+.card-name b{font-weight:700; font-size:17px; line-height:1.25; overflow-wrap:anywhere}
+.pn{font-family:var(--mono); font-weight:700; font-size:15px; color:var(--accent)}
+.card-meta{display:flex; justify-content:space-between; gap:10px; font-size:14px; color:var(--muted)}
+.card-meta span:first-child{min-width:0}
+.badge{flex-shrink:0; border-radius:10px; padding:8px 10px; font-family:var(--mono); font-weight:700; font-size:15px; background:var(--loc); color:var(--loc-fg)}
+.badge.none{background:var(--chip); color:var(--chip-fg); font-family:var(--sans); font-weight:600; font-size:13px}
+.hit{font-size:13px; color:var(--muted)}
+.hit em{font-style:normal; font-weight:600; color:var(--fg)}
+.group{margin:10px 0 0; font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+
+/* detail */
+.detail{padding-block:16px 28px; display:flex; flex-direction:column; gap:14px}
+.detail h2{margin:0; font-size:26px; font-weight:800; letter-spacing:-.02em; line-height:1.15; text-wrap:balance}
+.official{font-size:13px; color:var(--muted); letter-spacing:.02em}
+.copy{align-self:flex-start; height:48px; padding:0 12px 0 14px; border:1.5px solid var(--accent-line); border-radius:12px; background:var(--accent-soft); color:var(--accent); font-family:var(--mono); font-weight:700; font-size:20px; display:flex; align-items:center; gap:12px}
+.locbox{background:var(--loc); color:var(--loc-fg); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:4px}
+.locbox.none{background:var(--surface); color:var(--fg); border:2px dashed var(--line)}
+.locbox small{font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--loc-muted)}
+.locbox.none small{color:var(--muted)}
+.locbox .big{font-family:var(--mono); font-weight:700; font-size:40px; letter-spacing:-.01em}
+.locbox.none .big{font-family:var(--sans); font-size:22px; font-weight:700}
+.locrow{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:4px; font-size:15px}
+.locbtn{height:44px; padding:0 16px; border:0; border-radius:10px; background:var(--loc-fg); color:var(--loc); font-weight:700; font-size:15px; flex-shrink:0}
+.locbox.none .locbtn{background:var(--accent); color:var(--on-accent)}
+.tiles{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+.tile{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:2px}
+.tile span{font-size:13px; color:var(--muted)}
+.tile b{font-size:17px; font-weight:700}
+.box{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:8px}
+.box h3{margin:0; font-size:15px; font-weight:700}
+.row{display:flex; justify-content:space-between; gap:10px; font-size:15px}
+.row span:last-child{color:var(--muted); white-space:nowrap}
+.refs{font-family:var(--mono); font-size:12px; color:var(--muted); overflow-wrap:anywhere}
+.alt{display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:52px; padding:6px 0; border:0; border-top:1px solid var(--line); background:none; text-align:left; width:100%}
+.alt:first-of-type{border-top:0}
+.alt div{display:flex; flex-direction:column; min-width:0}
+.alt b{font-weight:600; font-size:15px; overflow-wrap:anywhere}
+.tags{display:flex; flex-wrap:wrap; gap:8px}
+.tag{background:var(--surface); border:1px solid var(--line); border-radius:999px; padding:8px 12px; font-size:14px}
+.tag.demo{border-style:dashed}
+.note{font-size:13px; color:var(--muted)}
+
+/* set location */
+.form{padding-block:16px 24px; display:flex; flex-direction:column; gap:16px; flex:1}
+.stepper{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:8px 8px 8px 16px; display:flex; align-items:center; justify-content:space-between}
+.stepper label{font-weight:600}
+.stepper div{display:flex; align-items:center; gap:6px}
+.step{width:52px; height:52px; border:0; border-radius:12px; background:var(--soft); font-weight:700; font-size:24px}
+.stepval{width:64px; text-align:center; font-family:var(--mono); font-weight:700; font-size:28px}
+.field{display:flex; flex-direction:column; gap:6px}
+.field label{font-size:14px; font-weight:600}
+.field input{height:56px; border:2px solid var(--line); border-radius:12px; padding:0 14px; font-family:var(--mono); font-weight:700; font-size:24px; background:var(--surface); text-transform:uppercase}
+.field input.ok{border-color:var(--loc)}
+.field input.bad{border-color:var(--err)}
+.msg{font-size:14px; font-weight:600}
+.msg.ok{color:var(--loc)} .msg.bad{color:var(--err)}
+.primary{height:60px; border:0; border-radius:14px; background:var(--accent); color:var(--on-accent); font-weight:700; font-size:18px; width:100%}
+.primary:disabled{opacity:.45; cursor:not-allowed}
+.secondary{height:52px; border:1.5px solid var(--line); border-radius:14px; background:var(--surface); font-weight:700; font-size:16px; width:100%}
+
+/* pin */
+.pin{position:fixed; inset:0; z-index:20; background:var(--head); color:var(--head-fg); display:flex; justify-content:center;
+  padding-top:calc(12px + env(safe-area-inset-top,0px)); padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pin-in{width:100%; max-width:420px; display:flex; flex-direction:column}
+.pin h2{margin:0; font-size:24px; font-weight:800}
+.pin-top{display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:28px; text-align:center}
+.pin-top p{margin:0; font-size:15px; color:var(--head-muted); max-width:290px}
+.dots{display:flex; justify-content:center; gap:18px; margin:30px 0 8px}
+.dot{width:18px; height:18px; border-radius:50%; border:2px solid #6B7080}
+.dot.on{background:var(--head-fg); border-color:var(--head-fg)}
+.pinmsg{min-height:22px; text-align:center; font-size:15px; font-weight:600; color:#FF9C94}
+.pinhint{text-align:center; font-size:13px; color:var(--head-muted)}
+.keys{margin-top:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+.key{height:66px; border:0; border-radius:16px; background:var(--head-btn); color:var(--head-fg); font-weight:600; font-size:28px}
+
+/* empty + misc */
+.empty{padding-block:28px 24px; display:flex; flex-direction:column; gap:16px}
+.empty h2{margin:0; font-size:24px; font-weight:800}
+.empty p{margin:0; color:var(--muted); line-height:1.45}
+.empty ol{margin:0; padding-left:22px; display:flex; flex-direction:column; gap:8px; line-height:1.4}
+.report{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; margin-top:8px}
+.foot{margin-top:auto; padding-block:14px 18px; font-size:12px; color:var(--muted); text-align:center; line-height:1.5}
+.toast{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(20px + env(safe-area-inset-bottom,0px)); z-index:30; background:var(--fg); color:var(--bg); padding:12px 16px; border-radius:12px; font-weight:600; font-size:15px; max-width:calc(100% - 32px); box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.loading{padding:40px 16px; text-align:center; color:var(--muted)}
+@media (prefers-reduced-motion: no-preference){.card,.alt{transition:transform .08s} .card:active,.alt:active{transform:scale(.99)}}
+</style>
+
+</head>
+<body>
+<div class="app" id="app"><div class="loading">Loading the Activa 125 catalogue…</div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+'use strict';
+var VARIANTS = ['2ID · Disc', '3ID · Drum', 'ID · Drum'];
+var DEMO_PIN = '1234';
+var BIN_RE = /^R\d{2}-S\d-B\d{2}$/;
+var parts = [], byPn = {};
+var state = { q: '', variant: -1 };
+
+/* ---------- storage (this phone only) ---------- */
+function load(key, dflt) { try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : dflt; } catch (e) { return dflt; } }
+function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+var locations = load('pf.locations', {});
+function adminOk() { var t = load('pf.admin', 0); return t && Date.now() - t < 30 * 864e5; }
+
+/* ---------- normalise + trigram search (SPEC §6) ---------- */
+function normText(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+function normPn(s) { return String(s).toUpperCase().replace(/[\s\-./]/g, ''); }
+function trigrams(s) {
+  var set = {}, words = s.split(' ');
+  for (var i = 0; i < words.length; i++) {
+    if (!words[i]) continue;
+    var w = '  ' + words[i] + ' ';
+    for (var j = 0; j < w.length - 2; j++) set[w.substr(j, 3)] = 1;
+  }
+  return set;
+}
+function sim(a, b) {
+  var inter = 0, n = 0, k;
+  for (k in a) { n++; if (b[k]) inter++; }
+  for (k in b) if (!a[k]) n++;
+  return n ? inter / n : 0;
+}
+function wordSim(w, words) {
+  var best = 0, tw = trigrams(w);
+  for (var i = 0; i < words.length; i++) {
+    if (words[i].indexOf(w) === 0) return 1;
+    var s = sim(tw, words[i].__t || (words[i].__t = trigrams(words[i])));
+    if (s > best) best = s;
+  }
+  return best;
+}
+function prepare(p) {
+  var texts = [p.n, p.t].concat(p.a, p.d).map(normText);
+  p._texts = texts.map(function (t) { return { s: t, t: trigrams(t), w: t.split(' ') }; });
+  p._pn = normPn(p.pn);
+  p._vars = p.f.map(function (x) { return x[0]; });
+}
+function match(p, qn, qp, qt, qw) {
+  if (qp.length >= 3) {
+    if (p._pn === qp) return { tier: 0, score: 1, why: 'Part number' };
+    if (p._pn.indexOf(qp) === 0) return { tier: 2, score: qp.length / p._pn.length, why: 'Part number' };
+    if (qp.length >= 4 && p._pn.indexOf(qp) > 0) return { tier: 3, score: 0.5, why: 'Part number' };
+  }
+  var best = null;
+  for (var i = 0; i < p._texts.length; i++) {
+    var tx = p._texts[i];
+    if (tx.s === qn) { best = { tier: 1, score: 1, i: i }; break; }
+    var s = sim(qt, tx.t);
+    var allSub = qw.every(function (w) { return tx.s.indexOf(w) !== -1; });
+    var allFuzzy = !allSub && qw.every(function (w) { return wordSim(w, tx.w) >= 0.4; });
+    var score = allSub ? 0.6 + s * 0.4 : allFuzzy ? 0.35 + s * 0.4 : s;
+    if (allSub || allFuzzy || s >= 0.25) {
+      if (!best || score > best.score) best = { tier: 3, score: score, i: i };
+    }
+  }
+  if (!best) return null;
+  best.why = best.i >= 2 ? ('Also called “' + [].concat(p.a, p.d)[best.i - 2] + '”') : '';
+  return best;
+}
+function search(q, variant) {
+  var qn = normText(q), qp = normPn(q);
+  var pool = variant < 0 ? parts : parts.filter(function (p) { return p._vars.indexOf(variant) !== -1; });
+  if (!qn) return null;
+  var qt = trigrams(qn), qw = qn.split(' '), out = [];
+  for (var i = 0; i < pool.length; i++) {
+    var m = match(pool[i], qn, qp, qt, qw);
+    if (m) out.push({ p: pool[i], m: m });
+  }
+  out.sort(function (a, b) { return a.m.tier - b.m.tier || b.m.score - a.m.score || a.p.t.localeCompare(b.p.t); });
+  return out.slice(0, 20);
+}
+
+/* ---------- helpers ---------- */
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+var ICON = {
+  search: '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  x: '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  back: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
+  lock: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  unlock: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>',
+  copy: '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg>',
+  check: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>'
+};
+function fitsText(p) { return p._vars.map(function (v) { return VARIANTS[v].split(' ')[0]; }).join(', '); }
+function badge(p) {
+  var b = locations[p.pn];
+  return b ? '<span class="badge">' + esc(b) + '</span>' : '<span class="badge none">Location not set</span>';
+}
+function binParts(code) {
+  var m = /^R(\d{2})-S(\d)-B(\d{2})$/.exec(code || '');
+  return m ? 'Rack ' + (+m[1]) + ' · Shelf ' + (+m[2]) + ' · Bin ' + (+m[3]) : '';
+}
+var toastTimer;
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+}
+function go(hash) { if (location.hash === '#' + hash || (!hash && !location.hash)) route(); else location.hash = hash; }
+
+/* ---------- views ---------- */
+var app = document.getElementById('app');
+
+function viewSearch() {
+  app.innerHTML =
+    '<header class="head">' +
+      '<div class="brand"><div><b>PartFinder</b><span>JK Auto Choice</span></div>' +
+      '<button class="hbtn" id="adminBtn" aria-label="' + (adminOk() ? 'Admin unlocked on this phone' : 'Admin') + '">' + (adminOk() ? ICON.unlock : ICON.lock) + '</button></div>' +
+      '<label for="q" class="sr">Search by part name, local name or part number</label>' +
+      '<div class="searchbox">' + ICON.search +
+        '<input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Part name, local name or number" value="' + esc(state.q) + '">' +
+        '<button class="clear" id="clear" aria-label="Clear search"' + (state.q ? '' : ' hidden') + '>' + ICON.x + '</button></div>' +
+    '</header>' +
+    '<div class="filters pad">' +
+      '<select class="model" id="model" aria-label="Vehicle model"><option>Honda Activa 125</option></select>' +
+      '<div class="chips" role="group" aria-label="Vehicle type">' +
+        '<button class="chip" data-v="-1" aria-pressed="' + (state.variant === -1) + '">All types</button>' +
+        VARIANTS.map(function (v, i) { return '<button class="chip" data-v="' + i + '" aria-pressed="' + (state.variant === i) + '">' + v + '</button>'; }).join('') +
+      '</div>' +
+      '<p class="count" id="count" aria-live="polite"></p>' +
+    '</div>' +
+    '<div class="list pad" id="results"></div>' +
+    '<p class="foot pad">Demo build · Honda Activa 125 catalogue, 845 parts.<br>Locations you set are saved on this phone only. Prices arrive with the Busy import.</p>';
+  renderResults();
+  var q = document.getElementById('q');
+  var t;
+  q.addEventListener('input', function () {
+    clearTimeout(t);
+    t = setTimeout(function () { state.q = q.value; document.getElementById('clear').hidden = !q.value; renderResults(); }, 150);
+  });
+  document.getElementById('clear').addEventListener('click', function () { state.q = ''; q.value = ''; this.hidden = true; renderResults(); q.focus(); });
+  document.getElementById('adminBtn').addEventListener('click', function () {
+    if (adminOk()) { toast('Admin is unlocked on this phone'); } else { askPin(function () { viewSearch(); toast('Admin unlocked for 30 days'); }); }
+  });
+  app.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () { state.variant = +c.getAttribute('data-v'); viewSearch(); });
+  });
+  if (!state.q) q.focus();
+}
+
+function card(p, why) {
+  return '<button class="card" data-pn="' + esc(p.pn) + '">' +
+    '<span class="card-top"><span class="card-name"><b>' + esc(p.t) + '</b><span class="pn">' + esc(p.pn) + '</span></span>' + badge(p) + '</span>' +
+    '<span class="card-meta"><span>' + esc(p.c) + ' · ' + fitsText(p) + '</span><span>Price not loaded</span></span>' +
+    (why ? '<span class="hit">Matched: <em>' + esc(why) + '</em></span>' : '') +
+  '</button>';
+}
+
+function renderResults() {
+  var box = document.getElementById('results'), count = document.getElementById('count');
+  if (!box) return;
+  var res = search(state.q, state.variant);
+  if (res === null) {
+    var pool = state.variant < 0 ? parts : parts.filter(function (p) { return p._vars.indexOf(state.variant) !== -1; });
+    var located = pool.filter(function (p) { return locations[p.pn]; });
+    count.textContent = located.length
+      ? located.length + ' part' + (located.length === 1 ? '' : 's') + ' with a location set · type to search all ' + pool.length
+      : 'Type a part name, a local name like “jali”, or a part number. ' + pool.length + ' parts.';
+    box.innerHTML = located.length ? located.slice(0, 20).map(function (p) { return card(p); }).join('') : examples();
+    bindCards(box); return;
+  }
+  if (!res.length) { count.textContent = ''; box.innerHTML = emptyState(); bindEmpty(box); return; }
+  count.textContent = res.length + (res.length === 20 ? '+' : '') + ' part' + (res.length === 1 ? '' : 's') + ' match “' + state.q.trim() + '”';
+  box.innerHTML = res.map(function (r) { return card(r.p, r.m.why); }).join('');
+  bindCards(box);
+}
+
+function examples() {
+  var ex = ['cluch outer', 'brake shoe', 'aage ka brake', 'jali', 'mirror', '06455', 'belt drive'];
+  return '<h2 class="group">Try a search</h2><div class="tags">' +
+    ex.map(function (e) { return '<button class="tag" data-ex="' + esc(e) + '">' + esc(e) + '</button>'; }).join('') + '</div>';
+}
+
+function emptyState() {
+  var filt = state.variant >= 0;
+  return '<div class="empty">' +
+    '<h2>No parts found</h2>' +
+    '<p>Nothing matches “' + esc(state.q.trim()) + '” for Activa 125' + (filt ? ' · ' + esc(VARIANTS[state.variant]) : '') + '.</p>' +
+    '<ol><li>Check the spelling, or try one word.</li><li>Type the part number printed on the old part.</li>' +
+    (filt ? '<li>Remove the ' + esc(VARIANTS[state.variant].split(' ')[0]) + ' filter to search every type.</li>' : '') + '</ol>' +
+    (filt ? '<button class="secondary" id="allTypes">Search all types</button>' : '') +
+    '<div class="report"><span>Customer asking for something we don’t list?</span><button class="primary" id="report">Report missing part</button></div>' +
+  '</div>';
+}
+function bindEmpty(box) {
+  var a = document.getElementById('allTypes');
+  if (a) a.addEventListener('click', function () { state.variant = -1; viewSearch(); });
+  document.getElementById('report').addEventListener('click', function () {
+    var log = load('pf.missing', []); log.push({ q: state.q.trim(), at: Date.now() }); save('pf.missing', log);
+    toast('Noted “' + state.q.trim() + '” as missing');
+  });
+}
+function bindCards(box) {
+  box.querySelectorAll('.card').forEach(function (c) { c.addEventListener('click', function () { go('part-' + c.getAttribute('data-pn')); }); });
+  box.querySelectorAll('[data-ex]').forEach(function (b) {
+    b.addEventListener('click', function () { state.q = b.getAttribute('data-ex'); viewSearch(); });
+  });
+}
+
+function viewPart(p) {
+  var b = locations[p.pn];
+  var names = [].concat(p.d.map(function (x) { return { s: x, demo: true }; }), p.a.map(function (x) { return { s: x }; }));
+  var seen = {};
+  names = names.filter(function (n) { if (seen[n.s]) return false; seen[n.s] = 1; return true; });
+  app.innerHTML =
+    '<header class="head"><div class="titlebar"><button class="hbtn" id="back" aria-label="Back to search">' + ICON.back + '</button><h1>' + esc(p.c) + '</h1></div></header>' +
+    '<main class="detail pad">' +
+      '<div style="display:flex;flex-direction:column;gap:6px">' +
+        '<h2>' + esc(p.t) + '</h2><span class="official">Catalogue: ' + esc(p.n) + '</span>' +
+        '<button class="copy" id="copy">' + esc(p.pn) + ICON.copy + '<span class="sr">Copy part number</span></button>' +
+      '</div>' +
+      '<section class="locbox' + (b ? '' : ' none') + '" aria-label="Location">' +
+        '<small>Location</small>' +
+        '<span class="big">' + (b ? esc(b) : 'Not set yet') + '</span>' +
+        '<div class="locrow"><span>' + (b ? binParts(b) : 'Set it once and every staff member sees it.') + '</span>' +
+        '<button class="locbtn" id="setLoc">' + (b ? 'Change' : 'Set location') + '</button></div>' +
+      '</section>' +
+      '<div class="tiles"><div class="tile"><span>Price</span><b>Not loaded yet</b><span>From Busy, coming soon</span></div>' +
+      '<div class="tile"><span>In stock</span><b>Not loaded yet</b><span>From Busy, coming soon</span></div></div>' +
+      '<section class="box"><h3>Fits</h3>' +
+        p.f.map(function (x) { return '<div class="row"><span>Activa 125 · ' + esc(VARIANTS[x[0]]) + '</span><span>' + x[1] + ' per vehicle</span></div>'; }).join('') +
+        '<span class="refs">Catalogue fig. ' + esc(p.r.join(' · ')) + '</span>' +
+        (p.o ? '<span class="note">' + esc(p.o) + '</span>' : '') +
+      '</section>' +
+      (p.x.length ? '<section class="box"><h3>Same catalogue position</h3><span class="note">Other makers or colours for the same spot on the bike.</span>' +
+        p.x.slice(0, 8).map(function (pn) { var o = byPn[pn]; return o ? '<button class="alt" data-pn="' + esc(pn) + '"><div><b>' + esc(o.t) + '</b><span class="pn" style="font-size:14px">' + esc(pn) + '</span></div>' + badge(o) + '</button>' : ''; }).join('') +
+      '</section>' : '') +
+      (names.length ? '<section style="display:flex;flex-direction:column;gap:8px"><h3 style="margin:0;font-size:15px">Also called</h3><div class="tags">' +
+        names.map(function (n) { return '<span class="tag' + (n.demo ? ' demo' : '') + '">' + esc(n.s) + '</span>'; }).join('') + '</div>' +
+        (p.d.length ? '<span class="note">Dashed names are demo local names. The shop’s real ones get added later.</span>' : '') + '</section>' : '') +
+    '</main>';
+  document.getElementById('back').addEventListener('click', function () { go(''); });
+  document.getElementById('copy').addEventListener('click', function () {
+    var btn = this;
+    function done() { toast('Copied ' + p.pn); }
+    try {
+      navigator.clipboard.writeText(p.pn).then(done, function () { selectText(btn); });
+    } catch (e) { selectText(btn); }
+  });
+  document.getElementById('setLoc').addEventListener('click', function () {
+    if (adminOk()) go('loc-' + p.pn); else askPin(function () { go('loc-' + p.pn); });
+  });
+  app.querySelectorAll('.alt').forEach(function (a) { a.addEventListener('click', function () { go('part-' + a.getAttribute('data-pn')); }); });
+  window.scrollTo(0, 0);
+}
+function selectText(el) {
+  var r = document.createRange(); r.selectNodeContents(el.firstChild || el);
+  var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  toast('Part number selected. Long-press to copy');
+}
+
+function viewLocation(p) {
+  var cur = locations[p.pn] || 'R01-S1-B01';
+  var m = /^R(\d{2})-S(\d)-B(\d{2})$/.exec(cur);
+  var v = { r: +m[1], s: +m[2], b: +m[3] };
+  var lim = { r: [1, 99], s: [1, 9], b: [1, 99] };
+  function code() { return 'R' + String(v.r).padStart(2, '0') + '-S' + v.s + '-B' + String(v.b).padStart(2, '0'); }
+  app.innerHTML =
+    '<header class="head"><div class="titlebar"><button class="hbtn" id="cancel" aria-label="Cancel">' + ICON.x + '</button><h1 style="color:var(--head-fg)">Set location</h1></div></header>' +
+    '<main class="form pad">' +
+      '<div class="box" style="gap:2px"><b>' + esc(p.t) + '</b><span class="pn">' + esc(p.pn) + '</span></div>' +
+      '<p style="margin:0;color:var(--muted)">Pick the rack, shelf and bin, or type the code.</p>' +
+      [['r', 'Rack'], ['s', 'Shelf'], ['b', 'Bin']].map(function (x) {
+        return '<div class="stepper"><label id="l-' + x[0] + '">' + x[1] + '</label><div>' +
+          '<button class="step" data-k="' + x[0] + '" data-d="-1" aria-label="' + x[1] + ' down">−</button>' +
+          '<span class="stepval" id="v-' + x[0] + '" aria-labelledby="l-' + x[0] + '" aria-live="polite"></span>' +
+          '<button class="step" data-k="' + x[0] + '" data-d="1" aria-label="' + x[1] + ' up">+</button></div></div>';
+      }).join('') +
+      '<div class="field"><label for="bin">Bin code</label><input id="bin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10"><span class="msg" id="msg" aria-live="polite"></span></div>' +
+      '<div style="flex:1"></div>' +
+      '<button class="primary" id="saveLoc">Save location</button>' +
+      (locations[p.pn] ? '<button class="secondary" id="clearLoc">Remove location</button>' : '') +
+    '</main>';
+  var bin = document.getElementById('bin'), msg = document.getElementById('msg'), saveBtn = document.getElementById('saveLoc');
+  function paint(fromInput) {
+    ['r', 's', 'b'].forEach(function (k) { document.getElementById('v-' + k).textContent = k === 's' ? v.s : String(v[k]).padStart(2, '0'); });
+    if (!fromInput) bin.value = code();
+    var ok = BIN_RE.test(bin.value.toUpperCase());
+    bin.className = ok ? 'ok' : 'bad';
+    msg.className = 'msg ' + (ok ? 'ok' : 'bad');
+    msg.innerHTML = ok ? ICON.check + ' Valid code · ' + binParts(bin.value.toUpperCase()) : 'Use the format R03-S2-B05 (rack 2 digits, shelf 1, bin 2)';
+    saveBtn.disabled = !ok;
+  }
+  app.querySelectorAll('.step').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-k'), d = +b.getAttribute('data-d');
+      v[k] = Math.min(lim[k][1], Math.max(lim[k][0], v[k] + d)); paint(false);
+    });
+  });
+  bin.addEventListener('input', function () {
+    var mm = /^R(\d{2})-S(\d)-B(\d{2})$/.exec(bin.value.toUpperCase());
+    if (mm) { v = { r: Math.max(1, +mm[1]), s: Math.max(1, +mm[2]), b: Math.max(1, +mm[3]) }; }
+    paint(true);
+  });
+  saveBtn.addEventListener('click', function () {
+    var c = bin.value.toUpperCase(); if (!BIN_RE.test(c)) return;
+    locations[p.pn] = c; save('pf.locations', locations);
+    toast('Saved: ' + p.pn + ' is at ' + c); go('part-' + p.pn);
+  });
+  var cl = document.getElementById('clearLoc');
+  if (cl) cl.addEventListener('click', function () { delete locations[p.pn]; save('pf.locations', locations); toast('Location removed'); go('part-' + p.pn); });
+  document.getElementById('cancel').addEventListener('click', function () { go('part-' + p.pn); });
+  paint(false);
+  window.scrollTo(0, 0);
+}
+
+function askPin(onOk) {
+  var entered = '';
+  var wrap = document.createElement('div');
+  wrap.className = 'pin'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', 'Admin PIN');
+  var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
+  wrap.innerHTML = '<div class="pin-in">' +
+    '<button class="hbtn" id="pinClose" aria-label="Cancel">' + ICON.back + '</button>' +
+    '<div class="pin-top">' + ICON.lock.replace('width="20" height="20"', 'width="34" height="34"') + '<h2>Admin PIN</h2><p>Needed once to change locations. This phone stays unlocked for 30 days.</p></div>' +
+    '<div class="dots" id="dots" aria-live="polite"></div><div class="pinmsg" id="pinmsg"></div>' +
+    '<div class="pinhint">Demo PIN: 1234</div>' +
+    '<div class="keys">' + keys.map(function (k) {
+      return k === '' ? '<span></span>' : '<button class="key" data-k="' + k + '"' + (k === 'del' ? ' aria-label="Delete">⌫' : '>' + k) + '</button>';
+    }).join('') + '</div></div>';
+  document.body.appendChild(wrap);
+  function paint() {
+    wrap.querySelector('#dots').innerHTML = [0, 1, 2, 3].map(function (i) { return '<span class="dot' + (i < entered.length ? ' on' : '') + '"></span>'; }).join('') +
+      '<span class="sr">' + entered.length + ' of 4 digits entered</span>';
+  }
+  function close() { wrap.remove(); }
+  wrap.querySelector('#pinClose').addEventListener('click', close);
+  wrap.querySelectorAll('.key').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-k');
+      wrap.querySelector('#pinmsg').textContent = '';
+      if (k === 'del') entered = entered.slice(0, -1); else if (entered.length < 4) entered += k;
+      paint();
+      if (entered.length === 4) {
+        if (entered === DEMO_PIN) { save('pf.admin', Date.now()); close(); onOk(); }
+        else { wrap.querySelector('#pinmsg').textContent = 'Wrong PIN. Try again.'; entered = ''; setTimeout(paint, 250); }
+      }
+    });
+  });
+  paint();
+  wrap.querySelector('.key').focus();
+}
+
+/* ---------- routing (#part-<pn>, #loc-<pn>) ---------- */
+function route() {
+  var h = location.hash.replace(/^#/, '');
+  var m = /^(part|loc)-(.+)$/.exec(h);
+  var p = m && byPn[m[2]];
+  if (p && m[1] === 'part') return viewPart(p);
+  if (p && m[1] === 'loc') return adminOk() ? viewLocation(p) : viewPart(p);
+  viewSearch();
+}
+window.addEventListener('hashchange', route);
+
+fetch('parts.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (data) {
+  parts = data; parts.forEach(function (p) { prepare(p); byPn[p.pn] = p; });
+  route();
+}).catch(function () {
+  app.innerHTML = '<div class="empty pad"><h2>Couldn’t load the catalogue</h2><p>Check the connection and try again.</p><button class="primary" onclick="location.reload()">Try again</button></div>';
+});
+})();
+</script>
+
+<div class="install" id="install" hidden>
+  <div class="install-in">
+    <div><b>Install PartFinder</b><span id="installText">Opens like an app and works without signal.</span></div>
+    <button class="install-btn" id="installBtn">Install</button>
+    <button class="install-x" id="installX" aria-label="Not now">&#x2715;</button>
+  </div>
+</div>
+<style>
+.install{position:fixed; left:0; right:0; bottom:0; z-index:15; background:var(--surface); border-top:1px solid var(--line); box-shadow:0 -6px 24px rgba(0,0,0,.12);
+  padding-block:12px calc(12px + env(safe-area-inset-bottom,0px)); padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px))}
+.install-in{max-width:520px; margin:0 auto; display:flex; align-items:center; gap:10px}
+.install-in div{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+.install-in b{font-size:16px}
+.install-in span{font-size:13px; color:var(--muted)}
+.install-btn{height:44px; padding:0 18px; border:0; border-radius:10px; background:var(--accent); color:var(--on-accent); font-weight:700; font-size:15px}
+.install-x{width:44px; height:44px; border:0; border-radius:10px; background:var(--soft); color:var(--fg); font-size:16px}
+</style>
+<script>
+(function () {
+  'use strict';
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (standalone) return;
+  var dismissed = false;
+  try { dismissed = sessionStorage.getItem('pf.installX') === '1'; } catch (e) {}
+  if (dismissed) return;
+  var bar = document.getElementById('install'), btn = document.getElementById('installBtn'), txt = document.getElementById('installText');
+  var deferred = null;
+  document.getElementById('installX').addEventListener('click', function () {
+    bar.hidden = true; try { sessionStorage.setItem('pf.installX', '1'); } catch (e) {}
+  });
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e; bar.hidden = false;
+  });
+  btn.addEventListener('click', function () {
+    if (deferred) {
+      deferred.prompt();
+      deferred.userChoice.then(function () { deferred = null; bar.hidden = true; });
+    } else {
+      bar.hidden = true;
+    }
+  });
+  window.addEventListener('appinstalled', function () { bar.hidden = true; });
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) {
+    txt.textContent = 'In Safari: tap Share, then “Add to Home Screen”.';
+    btn.textContent = 'OK';
+    bar.hidden = false;
+  }
+})();
+</script>
+</body>
+</html>
