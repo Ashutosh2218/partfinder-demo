@@ -204,11 +204,13 @@ function sim(a, b) {
   for (k in b) if (!a[k]) n++;
   return n ? inter / n : 0;
 }
+var triCache = {};
+function triOf(w) { return triCache[w] || (triCache[w] = trigrams(w)); }
 function wordSim(w, words) {
-  var best = 0, tw = trigrams(w);
+  var best = 0, tw = triOf(w);
   for (var i = 0; i < words.length; i++) {
     if (words[i].indexOf(w) === 0) return 1;
-    var s = sim(tw, words[i].__t || (words[i].__t = trigrams(words[i])));
+    var s = sim(tw, triOf(words[i]));
     if (s > best) best = s;
   }
   return best;
